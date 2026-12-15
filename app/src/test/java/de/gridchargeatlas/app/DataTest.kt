@@ -2,6 +2,7 @@ package de.gridchargeatlas.app
 
 import de.gridchargeatlas.app.data.Clusterer
 import de.gridchargeatlas.app.data.CompiledFilter
+import de.gridchargeatlas.app.data.KW_BANDS
 import de.gridchargeatlas.app.data.Geo
 import de.gridchargeatlas.app.data.Nearest
 import de.gridchargeatlas.app.data.Parsers
@@ -51,9 +52,49 @@ class DataTest {
     }
 
     @Test fun operatorFilter() {
-        val enbw = CompiledFilter(store, StationFilter(operatorQuery = "enbw")).count()
-        assertTrue(enbw in 1000 until store.n)
-        assertEquals(0, CompiledFilter(store, StationFilter(operatorQuery = "gibt-es-garantiert-nicht-xyz")).count())
+        fun idx(name: String) = store.operators.indexOf(name)
+        val enbw = idx("EnBW"); assertTrue(enbw >= 0)
+        val n = CompiledFilter(store, StationFilter(operators = setOf(enbw))).count()
+        assertEquals(store.operatorCounts[enbw], n)
+        assertTrue("EnBW-Stationen: $n", n in 5000..8000)
+        // Mehrere Betreiber = ODER
+        val tesla = idx("Tesla")
+        assertEquals(n + store.operatorCounts[tesla], CompiledFilter(store, StationFilter(operators = setOf(enbw, tesla))).count())
+        assertEquals(store.n, store.operatorCounts.sum())
+    }
+
+    @Test fun operatorsAreMergedPerBrand() {
+        val names = store.operators
+        assertEquals("keine doppelten Namen", names.size, names.map { it.lowercase() }.toSet().size)
+        fun brand(b: String) = names.filter { it.equals(b, true) || it.startsWith("$b ", true) || it.startsWith("$b-", true) }
+        for (b in listOf("Tesla", "EnBW", "Mercedes-Benz", "Qwello", "Volkswagen", "bp pulse", "Hamburger Energiewerke")) assertEquals(b, 1, brand(b).filterNot { it.contains("car-rent", true) }.size)
+        assertTrue(names.none { it.contains("Mercedes", true) && it.contains("Niederlassung", true) })
+        val top = store.topOperators(10)
+        assertEquals("EnBW", top[0].name)
+        assertTrue(top.zipWithNext().all { (a, b) -> a.count >= b.count })
+        // Suche: Namensanfang zuerst, größere zuerst
+        val r = store.searchOperators("mercedes", 5)
+        assertEquals("Mercedes-Benz", r[0].name)
+        assertTrue(store.searchOperators("gibt-es-garantiert-nicht-xyz", 5).isEmpty())
+    }
+
+    @Test fun kwBandsPartitionAllStationsAndFilterCorrectly() {
+        assertEquals(store.n, store.bandCounts.sum())
+        var total = 0
+        for (i in KW_BANDS.indices) {
+            val c = CompiledFilter(store, StationFilter(kwBands = setOf(i))).count()
+            assertEquals("Stufe ${KW_BANDS[i].label}", store.bandCounts[i], c)
+            total += c
+        }
+        assertEquals(store.n, total)
+        // Referenz aus den Web-Daten (gleiche Stufen): 150–249 kW = 9.368, ab 350 kW = 4.642, 50–99 kW = 6.901
+        assertEquals(9368, store.bandCounts[5]); assertEquals(4642, store.bandCounts[7]); assertEquals(6901, store.bandCounts[3])
+        // Mehrfachauswahl = ODER; Kombination mit Klasse
+        assertEquals(store.bandCounts[5] + store.bandCounts[6], CompiledFilter(store, StationFilter(kwBands = setOf(5, 6))).count())
+        assertEquals(0, CompiledFilter(store, StationFilter(classes = setOf(PowerClass.AC), kwBands = setOf(7))).count())
+        // alle Stationen der Stufe liegen wirklich in dem Bereich
+        val f = CompiledFilter(store, StationFilter(kwBands = setOf(3)))
+        for (i in 0 until store.n) if (f.accepts(i)) assertTrue(store.kw[i] in 50..99)
     }
 
     @Test fun clusteringConservesStationsAndRespectsFilter() {

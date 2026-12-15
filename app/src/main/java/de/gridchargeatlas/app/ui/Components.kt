@@ -5,6 +5,13 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,14 +47,19 @@ import de.gridchargeatlas.app.data.FLAG_CUSTOMERS
 import de.gridchargeatlas.app.data.FLAG_OPEN
 import de.gridchargeatlas.app.data.Geo
 import de.gridchargeatlas.app.data.PowerClass
+import de.gridchargeatlas.app.data.KW_BANDS
+import de.gridchargeatlas.app.data.StationFilter
 import de.gridchargeatlas.app.data.StationStore
+import de.gridchargeatlas.app.DataState
 
 fun classColor(c: PowerClass) = when (c) { PowerClass.AC -> ClassAc; PowerClass.DC -> ClassDc; PowerClass.HPC -> ClassHpc }
 
 @Composable
 fun FilterBar(vm: AppViewModel, modifier: Modifier = Modifier) {
     val f = vm.filter
+    val store = (vm.data as? DataState.Ready)?.store
     var operatorDialog by remember { mutableStateOf(false) }
+    var kwDialog by remember { mutableStateOf(false) }
     LazyRow(modifier, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PowerClass.entries.forEach { c ->
             item(c.name) {
@@ -59,26 +71,90 @@ fun FilterBar(vm: AppViewModel, modifier: Modifier = Modifier) {
                 )
             }
         }
+        item("kw") {
+            FilterChip(
+                selected = f.kwBands.isNotEmpty(), onClick = { kwDialog = true },
+                label = { Text(when (f.kwBands.size) { 0 -> "Leistung (kW)"; 1 -> KW_BANDS[f.kwBands.first()].label; else -> "Leistung: ${f.kwBands.size} Stufen" }) }
+            )
+        }
         item("24") { FilterChip(selected = f.only24h, onClick = { vm.filter = f.copy(only24h = !f.only24h) }, label = { Text("24/7") }) }
         item("open") { FilterChip(selected = f.openAccess, onClick = { vm.filter = f.copy(openAccess = !f.openAccess) }, label = { Text("Frei zugänglich") }) }
         item("op") {
             FilterChip(
-                selected = f.operatorQuery.isNotBlank(), onClick = { operatorDialog = true },
-                label = { Text(if (f.operatorQuery.isBlank()) "Betreiber" else "Betreiber: ${f.operatorQuery}") }
+                selected = f.operators.isNotEmpty(), onClick = { operatorDialog = true },
+                label = {
+                    Text(when {
+                        f.operators.isEmpty() -> "Betreiber"
+                        f.operators.size == 1 -> store?.operators?.getOrNull(f.operators.first()) ?: "Betreiber"
+                        else -> "Betreiber: ${f.operators.size}"
+                    }, maxLines = 1)
+                }
             )
         }
-        if (f.isActive) item("reset") { TextButton(onClick = { vm.filter = f.copy(classes = emptySet(), only24h = false, openAccess = false, operatorQuery = "") }) { Text("Zurücksetzen") } }
+        if (f.isActive) item("reset") { TextButton(onClick = { vm.filter = StationFilter() }) { Text("Zurücksetzen") } }
     }
-    if (operatorDialog) {
-        var text by remember { mutableStateOf(f.operatorQuery) }
-        AlertDialog(
-            onDismissRequest = { operatorDialog = false },
-            title = { Text("Betreiber filtern") },
-            text = { OutlinedTextField(text, { text = it }, singleLine = true, label = { Text("Name enthält, z. B. EnBW") }) },
-            confirmButton = { TextButton(onClick = { vm.filter = f.copy(operatorQuery = text.trim()); operatorDialog = false }) { Text("Anwenden") } },
-            dismissButton = { TextButton(onClick = { vm.filter = f.copy(operatorQuery = ""); operatorDialog = false }) { Text("Löschen") } }
-        )
-    }
+    if (kwDialog && store != null) KwDialog(store, f.kwBands, onDismiss = { kwDialog = false }) { vm.filter = f.copy(kwBands = it); kwDialog = false }
+    if (operatorDialog && store != null) OperatorDialog(store, f.operators, onDismiss = { operatorDialog = false }) { vm.filter = f.copy(operators = it); operatorDialog = false }
+}
+
+/** Mehrfachauswahl der Leistungsstufen; hinter jeder Stufe steht die Zahl aller Stationen dieser Stufe. */
+@Composable
+private fun KwDialog(store: StationStore, selected: Set<Int>, onDismiss: () -> Unit, onApply: (Set<Int>) -> Unit) {
+    var sel by remember { mutableStateOf(selected) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ladeleistung") },
+        text = {
+            Column {
+                Text("Höchste Leistung der Station. Mehrere Stufen sind kombinierbar.", style = MaterialTheme.typography.bodySmall)
+                KW_BANDS.forEachIndexed { i, b ->
+                    Row(Modifier.fillMaxWidth().clickable { sel = if (i in sel) sel - i else sel + i }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(i in sel, { sel = if (i in sel) sel - i else sel + i })
+                        Text(b.label, Modifier.weight(1f))
+                        Text(Fmt.int(store.bandCounts[i]), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(sel) }) { Text("Anwenden") } },
+        dismissButton = { TextButton(onClick = { onApply(emptySet()) }) { Text("Löschen") } }
+    )
+}
+
+/** Betreiberauswahl: gewählte Betreiber oben, darunter die größten bzw. die Suchtreffer mit Stationszahl. */
+@Composable
+private fun OperatorDialog(store: StationStore, selected: Set<Int>, onDismiss: () -> Unit, onApply: (Set<Int>) -> Unit) {
+    var sel by remember { mutableStateOf(selected) }
+    var query by remember { mutableStateOf("") }
+    val results = remember(query) { store.searchOperators(query, 40) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Betreiber wählen") },
+        text = {
+            Column {
+                OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Betreiber suchen, z. B. Stadtwerke") }, modifier = Modifier.fillMaxWidth())
+                if (sel.isNotEmpty()) {
+                    Text("Ausgewählt", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        sel.forEach { i -> FilterChip(selected = true, onClick = { sel = sel - i }, label = { Text("${store.operators[i]} ✕", maxLines = 1) }) }
+                    }
+                }
+                Text(if (query.isBlank()) "Größte Betreiber (nach Stationen)" else "${results.size} Treffer", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+                if (results.isEmpty()) Text("Kein Betreiber mit „$query“.", style = MaterialTheme.typography.bodyMedium)
+                LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                    items(results, key = { it.index }) { o ->
+                        Row(Modifier.fillMaxWidth().clickable { sel = if (o.index in sel) sel - o.index else sel + o.index }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(o.index in sel, { sel = if (o.index in sel) sel - o.index else sel + o.index })
+                            Text(o.name, Modifier.weight(1f), maxLines = 2)
+                            Text(Fmt.int(o.count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(sel) }) { Text("Anwenden") } },
+        dismissButton = { TextButton(onClick = { onApply(emptySet()) }) { Text("Löschen") } }
+    )
 }
 
 @Composable

@@ -5,7 +5,7 @@ Native Android-App (Kotlin, Jetpack Compose, minSdk 26 / Android 8.0) zum Web-Pr
 Bundesnetzagentur (Stand 08.12.2026: 120.074 Stationen, davon 119.867 mit plausibler Position auf der Karte) offline im App-Paket.
 
 ## Funktionen
-- **Karte** (osmdroid/OpenStreetMap): alle Stationen, Clustering im sichtbaren Ausschnitt, Filter AC / DC / HPC, 24/7, frei zugänglich, Betreiber-Textfilter, eigener Standort, Detailkarte mit Route (öffnet die installierte Karten-App) und Teilen.
+- **Karte** (osmdroid/OpenStreetMap): alle Stationen, Clustering im sichtbaren Ausschnitt, Filter AC / DC / HPC, Ladeleistung in acht kW-Stufen (bis 11, 12–22, 23–49, 50–99, 100–149, 150–249, 250–349, ab 350 kW; kombinierbar, mit Stationszahl je Stufe), 24/7, frei zugänglich, Betreiberauswahl (größte Betreiber mit Stationszahl, Suche, Mehrfachauswahl; Schreibweisen und Niederlassungen einer Marke sind zusammengefasst), eigener Standort, Detailkarte mit Route (öffnet die installierte Karten-App) und Teilen.
 - **In der Nähe**: die 40 nächstgelegenen Stationen passend zu den Filtern (Luftlinie), Tipp → Karte.
 - **Kreise**: alle 401 Kreise/kreisfreien Städte, sortier- und durchsuchbar (Ladepunkte, kW, Schnelllader je Einwohner, Einwohner je Ladepunkt), Detaildialog, „Auf der Karte“.
 - **Info**: Datenstand, Quellen (nicht eingebundene Quellen sind gekennzeichnet), Methodik, Datenschutz.
