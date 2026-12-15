@@ -107,7 +107,7 @@ class DataTest {
 
     @Test fun formatting() {
         assertEquals("119.867", Fmt.int(119_867))
-        assertEquals("1,5", Fmt.dec(1.5))
+        assertEquals("1,5", Fmt.dec(1.5)); assertEquals("1.092,2", Fmt.dec(1092.2))
         assertEquals("350 m", Fmt.km(0.35)); assertEquals("2,5 km", Fmt.km(2.5)); assertEquals("40 km", Fmt.km(40.2))
         assertEquals("08.12.2026", Fmt.date("2026-12-08"))
         assertEquals("12k", Fmt.compact(12_345)); assertEquals("1,2k", Fmt.compact(1234)); assertEquals("999", Fmt.compact(999))
