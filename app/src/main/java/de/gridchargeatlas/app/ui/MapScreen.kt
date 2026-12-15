@@ -92,10 +92,12 @@ fun MapScreen(vm: AppViewModel, ready: DataState.Ready, onRequestLocation: () ->
             val mv = mapHolder[0]
             if (mv != null && mv.width > 0) {
                 val bb = mv.boundingBox; val zoom = mv.zoomLevelDouble; val f = compiledState.value
+                // Rasterzelle = 52 dp, unabhängig von Bildschirmdichte und Kachelskalierung
+                val cellDeg = (bb.lonEast - bb.lonWest) / mv.width * 52.0 * density
                 jobHolder[0]?.cancel()
                 jobHolder[0] = scope.launch {
                     delay(30)
-                    val r = withContext(Dispatchers.Default) { Clusterer.cluster(store, f, bb.latSouth, bb.lonWest, bb.latNorth, bb.lonEast, zoom) }
+                    val r = withContext(Dispatchers.Default) { Clusterer.cluster(store, f, bb.latSouth, bb.lonWest, bb.latNorth, bb.lonEast, zoom, cellDeg = cellDeg) }
                     overlay.clusters = r.clusters
                     inView.intValue = r.totalInView
                     mv.invalidate()

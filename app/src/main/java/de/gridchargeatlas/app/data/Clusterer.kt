@@ -19,9 +19,10 @@ object Clusterer {
     fun cluster(
         store: StationStore, filter: CompiledFilter,
         south: Double, west: Double, north: Double, east: Double,
-        zoom: Double, cellPx: Double = 56.0
+        zoom: Double, cellPx: Double = 56.0, cellDeg: Double? = null
     ): ClusterResult {
-        val cell = cellPx * 360.0 / (256.0 * 2.0.pow(zoom))
+        // cellDeg (aus der echten Bildschirmgröße berechnet) hat Vorrang; die Zoom-Formel gilt für 256-px-Kacheln.
+        val cell = cellDeg ?: (cellPx * 360.0 / (256.0 * 2.0.pow(zoom)))
         val padLat = cell; val padLon = cell
         val s = (south - padLat) * 1e5; val n = (north + padLat) * 1e5
         val w = (west - padLon) * 1e5; val e = (east + padLon) * 1e5

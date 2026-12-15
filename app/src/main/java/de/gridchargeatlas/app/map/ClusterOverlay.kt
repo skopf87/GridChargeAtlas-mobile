@@ -40,7 +40,7 @@ class ClusterOverlay(private val density: Float, private val store: StationStore
                 canvas.drawCircle(pt.x.toFloat(), pt.y.toFloat(), 8f * density, ring)
                 if (i == highlighted) canvas.drawCircle(pt.x.toFloat(), pt.y.toFloat(), 12f * density, halo)
             } else {
-                val r = (14f + 5f * log10(c.count.toFloat())).coerceAtMost(30f) * density
+                val r = (11f + 3f * log10(c.count.toFloat())).coerceAtMost(23f) * density
                 fill.color = if (c.count < 100) 0xFF3B8E78.toInt() else if (c.count < 1000) 0xFF0F6B4F.toInt() else 0xFF083B2B.toInt()
                 canvas.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r, fill)
                 canvas.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r, ring)
