@@ -3,7 +3,8 @@ package de.gridchargeatlas.app.data
 import kotlin.math.floor
 import kotlin.math.pow
 
-class Cluster(val lat: Double, val lon: Double, val count: Int, val members: IntArray?)
+/** [classMask]: Bit 0 = AC, 1 = DC, 2 = HPC – welche Leistungsklassen im Cluster vorkommen (unabhängig vom Mitglieder-Limit). */
+class Cluster(val lat: Double, val lon: Double, val count: Int, val members: IntArray?, val classMask: Int = 0)
 
 class ClusterResult(val clusters: List<Cluster>, val totalInView: Int)
 
@@ -14,7 +15,7 @@ class ClusterResult(val clusters: List<Cluster>, val totalInView: Int)
 object Clusterer {
     const val MEMBER_CAP = 30
 
-    private class Acc(var count: Int = 0, var sumLat: Double = 0.0, var sumLon: Double = 0.0, var members: IntArray? = IntArray(4))
+    private class Acc(var count: Int = 0, var sumLat: Double = 0.0, var sumLon: Double = 0.0, var members: IntArray? = IntArray(4), var mask: Int = 0)
 
     fun cluster(
         store: StationStore, filter: CompiledFilter,
@@ -35,6 +36,7 @@ object Clusterer {
             total++
             val cy = floor(la / 1e5 / cell).toLong(); val cx = floor(lo / 1e5 / cell).toLong()
             val acc = cells.getOrPut((cx shl 32) xor (cy and 0xFFFFFFFFL)) { Acc() }
+            acc.mask = acc.mask or (1 shl store.cls[i].toInt().coerceIn(0, 2))
             acc.sumLat += la / 1e5; acc.sumLon += lo / 1e5
             val m = acc.members
             if (m != null) {
@@ -46,7 +48,7 @@ object Clusterer {
             }
             acc.count++
         }
-        val list = cells.values.map { Cluster(it.sumLat / it.count, it.sumLon / it.count, it.count, it.members?.copyOf(it.count)) }
+        val list = cells.values.map { Cluster(it.sumLat / it.count, it.sumLon / it.count, it.count, it.members?.copyOf(it.count), it.mask) }
         return ClusterResult(list, total)
     }
 }

@@ -5,9 +5,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val ClassAc = Color(0xFF3B8E78)
-val ClassDc = Color(0xFFE08A1E)
-val ClassHpc = Color(0xFF8E3BA8)
+val ClassAc = Color(0xFF2F7FB5)
+val ClassDc = Color(0xFFF08C00)
+val ClassHpc = Color(0xFFA21CAF)
 
 private val Scheme = lightColorScheme(
     primary = Color(0xFF0F6B4F), onPrimary = Color.White,

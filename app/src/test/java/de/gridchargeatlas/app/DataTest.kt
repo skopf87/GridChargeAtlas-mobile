@@ -71,6 +71,33 @@ class DataTest {
         assertTrue(hpcBerlin.totalInView in 1 until berlin.totalInView)
     }
 
+    @Test fun classMatchesPowerForEveryStation() {
+        // Beschriftung/Farbe hängen an cls – sie muss für jede Station zur Leistung passen (AC < 50 kW, DC 50–249 kW, HPC ab 250 kW).
+        // Ausnahme: kW sind gerundet gespeichert. Stationen knapp unter 50 kW (z. B. 49,9) stehen als „50“ und sind korrekt AC (nur 59 Fälle).
+        var roundingEdge = 0
+        for (i in 0 until store.n) {
+            val kw = store.kw[i]
+            if (kw == 50 && store.powerClass(i) == PowerClass.AC) { roundingEdge++; continue }
+            val expected = if (kw >= 250) PowerClass.HPC else if (kw >= 50) PowerClass.DC else PowerClass.AC
+            assertEquals("Station $i ($kw kW)", expected, store.powerClass(i))
+        }
+        assertTrue("Rundungsrand-Fälle: $roundingEdge", roundingEdge < 100)
+    }
+
+    @Test fun clusterClassMaskMatchesMembers() {
+        val f = CompiledFilter(store, StationFilter())
+        for (box in listOf(doubleArrayOf(47.0, 5.5, 55.5, 15.5, 5.5), doubleArrayOf(52.3, 13.0, 52.7, 13.8, 11.0), doubleArrayOf(53.3630, 7.2040, 53.3660, 7.2080, 18.0))) {
+            for (c in Clusterer.cluster(store, f, box[0], box[1], box[2], box[3], box[4]).clusters) {
+                val m = c.members ?: continue
+                val expected = m.fold(0) { acc, i -> acc or (1 shl store.powerClass(i).ordinal) }
+                assertEquals(expected, c.classMask)
+            }
+        }
+        // Mehrere Stationen derselben Klasse am selben Ort → Cluster trägt genau diese Klasse (kein Mischzustand)
+        val emden = Clusterer.cluster(store, f, 53.30, 7.10, 53.42, 7.32, 14.0).clusters
+        assertTrue(emden.any { it.count > 1 && it.classMask in setOf(1, 2, 4) })
+    }
+
     @Test fun highZoomYieldsSingleStationsWithMembers() {
         val f = CompiledFilter(store, StationFilter())
         // Emden-Bahnhof: bei Zoom 18 einzelne Stationen

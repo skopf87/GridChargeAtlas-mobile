@@ -28,7 +28,7 @@ class ClusterOverlay(private val density: Float, private val store: StationStore
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; textSize = 12f * density; isFakeBoldText = true }
     private val pt = Point()
 
-    private fun colorOf(c: PowerClass) = when (c) { PowerClass.AC -> 0xFF3B8E78.toInt(); PowerClass.DC -> 0xFFE08A1E.toInt(); PowerClass.HPC -> 0xFF8E3BA8.toInt() }
+    private fun colorOf(c: PowerClass) = when (c) { PowerClass.AC -> 0xFF2F7FB5.toInt(); PowerClass.DC -> 0xFFF08C00.toInt(); PowerClass.HPC -> 0xFFA21CAF.toInt() }
 
     override fun draw(canvas: Canvas, projection: Projection) {
         for (c in clusters) {
@@ -41,7 +41,12 @@ class ClusterOverlay(private val density: Float, private val store: StationStore
                 if (i == highlighted) canvas.drawCircle(pt.x.toFloat(), pt.y.toFloat(), 12f * density, halo)
             } else {
                 val r = (11f + 3f * log10(c.count.toFloat())).coerceAtMost(23f) * density
-                fill.color = if (c.count < 100) 0xFF3B8E78.toInt() else if (c.count < 1000) 0xFF0F6B4F.toInt() else 0xFF083B2B.toInt()
+                // Reine Cluster tragen die Farbe ihrer Leistungsklasse (wie Einzelmarker); gemischte Cluster sind grün (Farben wie in der Web-Version).
+                // Bewusst keine Klassenfarbe für gemischte Cluster – sonst wirkt z. B. ein DC-Cluster wie AC.
+                fill.color = when (c.classMask) {
+                    1 -> colorOf(PowerClass.AC); 2 -> colorOf(PowerClass.DC); 4 -> colorOf(PowerClass.HPC)
+                    else -> if (c.count < 100) 0xFF2F8C66.toInt() else if (c.count < 1000) 0xFF0B6B4F.toInt() else 0xFF08432F.toInt()
+                }
                 canvas.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r, fill)
                 canvas.drawCircle(pt.x.toFloat(), pt.y.toFloat(), r, ring)
                 canvas.drawText(Fmt.compact(c.count), pt.x.toFloat(), pt.y + text.textSize / 3f, text)
